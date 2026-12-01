@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>DeLeite Dóces — Gestão & PDV</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+  <!-- TELA DE LOGIN -->
+  <section id="login-screen" class="login-wrapper">
+    <div class="login-card">
+      <div class="brand-emblem">
+        <div class="emblem-ring">
+          <span class="emblem-top">DELEITE DÓCES</span>
+          <span class="emblem-icon">🍫</span>
+          <span class="emblem-bottom">BROWNIES E BÓLOS</span>
+        </div>
+      </div>
+      <h1>Gestão & Vendas</h1>
+      <p class="subtitle">Controle de estoque, eventos e caixa na palma da mão.</p>
+
+      <form id="login-form">
+        <div class="form-group">
+          <label for="login-email">E-mail</label>
+          <input type="email" id="login-email" placeholder="seu@email.com" required />
+        </div>
+        <div class="form-group">
+          <label for="login-password">Senha</label>
+          <input type="password" id="login-password" placeholder="••••••" required />
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Entrar no Sistema</button>
+      </form>
+
+      <div class="demo-access">
+        <p>Acesso Rápido (Modo Demonstração Local):</p>
+        <div class="demo-buttons">
+          <button type="button" class="btn btn-outline btn-sm" onclick="app.loginDemo('dono')">Entrar como Dono</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="app.loginDemo('funcionario')">Entrar como Funcionário</button>
+        </div>
+      </div>
+      <p id="firebase-status-badge" class="status-pill">Modo Local Ativo</p>
+    </div>
+  </section>
+
+  <!-- APLICAÇÃO PRINCIPAL -->
+  <div id="app-shell" class="app-shell hidden">
+    <!-- Cabeçalho Superior -->
+    <header class="topbar">
+      <div class="topbar-brand">
+        <span class="logo-dot">🍫</span>
+        <div>
+          <strong>DeLeite Dóces</strong>
+          <small id="user-role-badge">Perfil: Dono</small>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <div class="cash-pill" id="topbar-cash-status" onclick="app.navigate('financeiro')">
+          Caixa: <strong id="topbar-cash-value">R$ 0,00</strong>
+        </div>
+        <button class="btn-icon" onclick="app.logout()" title="Sair">🚪</button>
+      </div>
+    </header>
+
+    <!-- Navegação Desktop Lateral / Mobile Inferior -->
+    <nav class="main-nav" id="main-nav">
+      <button class="nav-item active" data-view="dashboard">
+        <span>📊</span><small>Início</small>
+      </button>
+      <button class="nav-item" data-view="pdv">
+        <span>🛒</span><small>Vender</small>
+      </button>
+      <button class="nav-item" data-view="produtos">
+        <span>🧁</span><small>Catálogo</small>
+      </button>
+      <button class="nav-item" data-view="estoque">
+        <span>📦</span><small>Estoque</small>
+      </button>
+      <button class="nav-item" data-view="eventos">
+        <span>🎪</span><small>Eventos</small>
+      </button>
+      <button class="nav-item" data-view="financeiro">
+        <span>💰</span><small>Caixa</small>
+      </button>
+    </nav>
+
+    <!-- Conteúdo Dinâmico -->
+    <main class="main-content" id="printable-area">
+
+      <!-- 1. DASHBOARD & RELATÓRIOS -->
+      <section id="view-dashboard" class="view active">
+        <div class="view-header">
+          <div>
+            <h2>Painel Geral</h2>
+            <p class="muted">Resumo da operação DeLeite Dóces</p>
+          </div>
+          <div class="header-actions no-print">
+            <button class="btn btn-outline btn-sm" onclick="app.exportCSV()">📥 CSV</button>
+            <button class="btn btn-primary btn-sm" onclick="window.print()">🖨️ PDF</button>
+          </div>
+        </div>
+
+        <!-- Filtros de Relatório -->
+        <div class="card filter-bar no-print">
+          <div class="filter-grid">
+            <div>
+              <label>Período Início</label>
+              <input type="date" id="filter-date-start" onchange="app.renderDashboard()">
+            </div>
+            <div>
+              <label>Período Fim</label>
+              <input type="date" id="filter-date-end" onchange="app.renderDashboard()">
+            </div>
+            <div>
+              <label>Ponto de Venda</label>
+              <select id="filter-point" onchange="app.renderDashboard()">
+                <option value="todos">Todos os Pontos</option>
+                <option value="Cantina">Cantinas</option>
+                <option value="Evento">Eventos</option>
+                <option value="Avulso">Venda Avulsa</option>
+              </select>
+            </div>
+            <div>
+              <label>Categoria</label>
+              <select id="filter-category" onchange="app.renderDashboard()">
+                <option value="todas">Todas as Categorias</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- KPIs -->
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">Faturamento (Período)</span>
+            <strong class="kpi-value" id="kpi-revenue">R$ 0,00</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Saldo em Caixa</span>
+            <strong class="kpi-value text-green" id="kpi-cash">R$ 0,00</strong>
+          </div>
+          <div class="kpi-card owner-only">
+            <span class="kpi-label">Lucro Estimado</span>
+            <strong class="kpi-value text-choco" id="kpi-profit">R$ 0,00</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Alertas de Estoque</span>
+            <strong class="kpi-value text-danger" id="kpi-alerts">0 itens</strong>
+          </div>
+        </div>
+
+        <!-- Alertas de Estoque Baixo -->
+        <div id="low-stock-banner" class="alert-box hidden"></div>
+
+        <!-- Gráficos -->
+        <div class="charts-grid">
+          <div class="card">
+            <h3>Vendas por Ponto de Venda</h3>
+            <div class="chart-container">
+              <canvas id="chart-points"></canvas>
+            </div>
+          </div>
+          <div class="card">
+            <h3>Produtos Mais Vendidos (Qtd)</h3>
+            <div class="chart-container">
+              <canvas id="chart-top-products"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tabela Resumo de Vendas -->
+        <div class="card">
+          <h3>Histórico de Vendas Filtradas</h3>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Data</th>
+                  <th>Ponto</th>
+                  <th>Itens</th>
+                  <th>Valor</th>
+                </tr>
+              </thead>
+              <tbody id="dashboard-sales-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. PDV / VENDA RÁPIDA -->
+      <section id="view-pdv" class="view">
+        <div class="view-header">
+          <div>
+            <h2>Registrar Venda</h2>
+            <p class="muted">Baixa automática no estoque do ponto escolhido</p>
+          </div>
+        </div>
+
+        <div class="pdv-layout">
+          <div class="card">
+            <div class="form-row">
+              <div class="form-group">
+                <label>Ponto de Venda *</label>
+                <select id="pdv-point" onchange="app.renderPDVProducts()">
+                  <option value="Avulso">Venda Avulsa / Encomenda</option>
+                  <option value="Cantina">Distribuição Cantinas</option>
+                  <option value="Evento">Evento / Feira</option>
+                </select>
+              </div>
+              <div class="form-group" id="pdv-event-group" style="display:none;">
+                <label>Vincular ao Evento</label>
+                <select id="pdv-event-select"></select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>Buscar Produto Ativo</label>
+              <input type="text" id="pdv-search" placeholder="Ex: Brownie ninho, Copinho, Cookie..." oninput="app.renderPDVProducts()">
+            </div>
+
+            <div id="pdv-product-grid" class="pdv-grid"></div>
+          </div>
+
+          <div class="card pdv-cart-card">
+            <h3>Carrinho Atual</h3>
+            <div id="pdv-cart-items" class="cart-list">
+              <p class="muted">Nenhum item adicionado.</p>
+            </div>
+            <div class="cart-footer">
+              <div class="cart-total-row">
+                <span>Total da Venda:</span>
+                <strong id="pdv-total">R$ 0,00</strong>
+              </div>
+              <div class="form-group">
+                <label>Forma de Pagamento / Observação</label>
+                <input type="text" id="pdv-note" placeholder="Ex: Pix - Cantina Escola X">
+              </div>
+              <button class="btn btn-primary btn-block btn-lg" onclick="app.finalizeSale()">✅ Finalizar Venda</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. CATÁLOGO, FICHAS TÉCNICAS E INSUMOS -->
+      <section id="view-produtos" class="view">
+        <div class="view-header">
+          <div>
+            <h2>Catálogo & Insumos</h2>
+            <p class="muted">Produtos sazonais, variações, fichas de custo e matérias-primas</p>
+          </div>
+        </div>
+
+        <div class="tabs">
+          <button class="tab-btn active" onclick="app.switchCatalogTab('produtos', this)">Produtos Finais</button>
+          <button class="tab-btn" onclick="app.switchCatalogTab('insumos', this)">Insumos & Embalagens</button>
+          <button class="tab-btn" onclick="app.switchCatalogTab('categorias', this)">Categorias</button>
+        </div>
+
+        <!-- SUB-ABA PRODUTOS -->
+        <div id="tab-produtos" class="catalog-tab active">
+          <div class="action-bar">
+            <button class="btn btn-primary" onclick="app.openProductModal()">+ Novo Produto</button>
+          </div>
+          <div id="products-list" class="cards-grid"></div>
+        </div>
+
+        <!-- SUB-ABA INSUMOS -->
+        <div id="tab-insumos" class="catalog-tab">
+          <div class="action-bar">
+            <button class="btn btn-primary" onclick="app.openIngredientModal()">+ Novo Insumo</button>
+          </div>
+          <div class="card table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Insumo</th>
+                  <th>Unidade</th>
+                  <th class="owner-only">Custo Un.</th>
+                  <th>Estoque</th>
+                  <th>Mínimo</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="ingredients-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- SUB-ABA CATEGORIAS -->
+        <div id="tab-categorias" class="catalog-tab">
+          <div class="card">
+            <form id="category-form" class="inline-form">
+              <input type="text" id="new-category-name" placeholder="Nome da nova categoria (ex: Páscoa, Kits)" required>
+              <button type="submit" class="btn btn-primary">Adicionar</button>
+            </form>
+            <div id="categories-list" class="chips-wrap" style="margin-top: 1rem;"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. ESTOQUE MULTI-PONTO -->
+      <section id="view-estoque" class="view">
+        <div class="view-header">
+          <div>
+            <h2>Controle de Estoque</h2>
+            <p class="muted">Separação por ponto de venda e histórico de entradas/saídas</p>
+          </div>
+          <button class="btn btn-primary" onclick="app.openStockModal()">± Movimentar Estoque</button>
+        </div>
+
+        <div class="card">
+          <h3>Posição de Estoque por Ponto de Venda</h3>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Produto / Variação</th>
+                  <th>Produção (Matriz)</th>
+                  <th>Cantinas</th>
+                  <th>Eventos</th>
+                  <th>Total</th>
+                </tr>
+              </thead>
+              <tbody id="stock-matrix-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Histórico de Movimentações</h3>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Data</th>
+                  <th>Item</th>
+                  <th>Operação</th>
+                  <th>Ponto</th>
+                  <th>Qtd</th>
+                  <th>Motivo</th>
+                </tr>
+              </thead>
+              <tbody id="stock-history-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. EVENTOS -->
+      <section id="view-eventos" class="view">
+        <div class="view-header">
+          <div>
+            <h2>Gestão de Eventos</h2>
+            <p class="muted">Carga levada, vendas realizadas, sobras e lucro líquido</p>
+          </div>
+          <button class="btn btn-primary" onclick="app.openEventModal()">+ Novo Evento</button>
+        </div>
+
+        <div id="events-list" class="cards-grid"></div>
+      </section>
+
+      <!-- 6. FINANCEIRO & CAIXA -->
+      <section id="view-financeiro" class="view">
+        <div class="view-header">
+          <div>
+            <h2>Controle de Caixa</h2>
+            <p class="muted">Abertura, fechamento, sangrias, suprimentos e despesas</p>
+          </div>
+          <div id="cash-control-buttons"></div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">Status do Caixa</span>
+            <strong class="kpi-value" id="fin-status">Fechado</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Saldo Atual em Tempo Real</span>
+            <strong class="kpi-value text-green" id="fin-balance">R$ 0,00</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Entradas (Vendas + Supr.)</span>
+            <strong class="kpi-value" id="fin-in">R$ 0,00</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Saídas (Sangrias + Desp.)</span>
+            <strong class="kpi-value text-danger" id="fin-out">R$ 0,00</strong>
+          </div>
+        </div>
+
+        <div class="card" id="cash-movement-card">
+          <h3>Novo Lançamento Financeiro</h3>
+          <form id="transaction-form" class="form-row">
+            <div class="form-group">
+              <label>Tipo</label>
+              <select id="tx-type" required>
+                <option value="suprimento">Suprimento (Entrada de troco/aporte)</option>
+                <option value="sangria">Sangria (Retirada de caixa)</option>
+                <option value="despesa">Despesa (Embalagem, frete, taxa)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Valor (R$)</label>
+              <input type="number" step="0.01" min="0.01" id="tx-amount" placeholder="0,00" required>
+            </div>
+            <div class="form-group">
+              <label>Descrição</label>
+              <input type="text" id="tx-desc" placeholder="Ex: Troco inicial / Compra de gás" required>
+            </div>
+            <div class="form-group" style="display:flex; align-items:flex-end;">
+              <button type="submit" class="btn btn-primary btn-block">Lançar</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <h3>Extrato de Movimentações Financeiras</h3>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Data/Hora</th>
+                  <th>Tipo</th>
+                  <th>Origem</th>
+                  <th>Descrição</th>
+                  <th>Valor</th>
+                </tr>
+              </thead>
+              <tbody id="transactions-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- MODAL: PRODUTO + FICHA TÉCNICA -->
+  <div id="modal-product" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="modal-product-title">Cadastrar Produto</h3>
+        <button class="btn-icon" onclick="app.closeModals()">✖</button>
+      </div>
+      <form id="product-form">
+        <input type="hidden" id="prod-id">
+        <div class="form-row">
+          <div class="form-group">
+            <label>Nome do Produto *</label>
+            <input type="text" id="prod-name" placeholder="Ex: Copinho Brownie" required>
+          </div>
+          <div class="form-group">
+            <label>Categoria *</label>
+            <select id="prod-category" required></select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Variação (Sabor / Recheio / Tamanho)</label>
+            <input type="text" id="prod-variation" placeholder="Ex: Ninho com Nutella - 200ml">
+          </div>
+          <div class="form-group">
+            <label>Preço de Venda (R$) *</label>
+            <input type="number" step="0.01" id="prod-price" placeholder="14.00" oninput="app.recalcProductMargin()" required>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Estoque Mínimo (Alerta)</label>
+            <input type="number" id="prod-min-stock" value="5" required>
+          </div>
+          <div class="form-group">
+            <label>Status de Temporada</label>
+            <select id="prod-active">
+              <option value="true">Ativo no Catálogo</option>
+              <option value="false">Inativo (Fora de temporada)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Ficha Técnica -->
+        <div class="recipe-box owner-only">
+          <h4>📋 Ficha de Custo (Insumos utilizados por unidade)</h4>
+          <div class="inline-form">
+            <select id="recipe-ingredient-select"></select>
+            <input type="number" step="0.01" id="recipe-qty" placeholder="Qtd (ex: 50)">
+            <button type="button" class="btn btn-outline btn-sm" onclick="app.addRecipeItem()">+ Add</button>
+          </div>
+          <ul id="recipe-items-list" class="recipe-list"></ul>
+          <div class="margin-summary">
+            <span>Custo Produção: <strong id="prod-cost-display">R$ 0,00</strong></span>
+            <span>Margem Lucro: <strong id="prod-margin-display" class="text-green">0%</strong></span>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="app.closeModals()">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Salvar Produto</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: INSUMO -->
+  <div id="modal-ingredient" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>Cadastrar Insumo / Embalagem</h3>
+        <button class="btn-icon" onclick="app.closeModals()">✖</button>
+      </div>
+      <form id="ingredient-form">
+        <div class="form-group">
+          <label>Nome do Insumo *</label>
+          <input type="text" id="ing-name" placeholder="Ex: Chocolate Meio Amargo (g) ou Copo 200ml (un)" required>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Unidade de Medida *</label>
+            <select id="ing-unit">
+              <option value="g">Gramas (g)</option>
+              <option value="ml">Mililitros (ml)</option>
+              <option value="un">Unidade (un)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Custo por Unidade/Grama (R$) *</label>
+            <input type="number" step="0.0001" id="ing-cost" placeholder="0.045" required>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Estoque Atual *</label>
+            <input type="number" step="0.01" id="ing-stock" required>
+          </div>
+          <div class="form-group">
+            <label>Estoque Mínimo *</label>
+            <input type="number" step="0.01" id="ing-min" required>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="app.closeModals()">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Salvar Insumo</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: MOVIMENTAR ESTOQUE -->
+  <div id="modal-stock" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>Movimentar Estoque</h3>
+        <button class="btn-icon" onclick="app.closeModals()">✖</button>
+      </div>
+      <form id="stock-form">
+        <div class="form-group">
+          <label>Tipo de Item</label>
+          <select id="stk-item-type" onchange="app.populateStockItemSelect()">
+            <option value="produto">Produto Final</option>
+            <option value="insumo">Insumo / Embalagem</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Selecione o Item *</label>
+          <select id="stk-item-id" required></select>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Operação *</label>
+            <select id="stk-op" onchange="app.toggleStockDestination()">
+              <option value="entrada">Entrada (Produção / Compra)</option>
+              <option value="saida">Saída (Perda / Consumo / Degustação)</option>
+              <option value="transferencia">Transferência entre Pontos</option>
+            </select>
+          </div>
+          <div class="form-group" id="stk-point-group">
+            <label id="stk-point-label">Ponto de Estoque</label>
+            <select id="stk-point">
+              <option value="Producao">Produção (Matriz)</option>
+              <option value="Cantina">Cantinas</option>
+              <option value="Evento">Eventos</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group hidden" id="stk-dest-group">
+          <label>Ponto de Destino</label>
+          <select id="stk-dest-point">
+            <option value="Cantina">Cantinas</option>
+            <option value="Evento">Eventos</option>
+            <option value="Producao">Produção (Matriz)</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Quantidade *</label>
+            <input type="number" step="0.01" min="0.01" id="stk-qty" required>
+          </div>
+          <div class="form-group">
+            <label>Motivo / Observação</label>
+            <input type="text" id="stk-reason" placeholder="Ex: Fornada da manhã" required>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="app.closeModals()">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Confirmar Movimentação</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: NOVO EVENTO -->
+  <div id="modal-event" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>Cadastrar Evento / Feira</h3>
+        <button class="btn-icon" onclick="app.closeModals()">✖</button>
+      </div>
+      <form id="event-form">
+        <div class="form-row">
+          <div class="form-group">
+            <label>Nome do Evento *</label>
+            <input type="text" id="evt-name" placeholder="Ex: Feira Gastronômica Lagoa" required>
+          </div>
+          <div class="form-group">
+            <label>Data *</label>
+            <input type="date" id="evt-date" required>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Local *</label>
+            <input type="text" id="evt-location" placeholder="Ex: Lagoa Maior - Três Lagoas" required>
+          </div>
+          <div class="form-group">
+            <label>Taxa / Custo do Stand (R$)</label>
+            <input type="number" step="0.01" id="evt-cost" value="0">
+          </div>
+        </div>
+
+        <div class="recipe-box">
+          <h4>📦 Carga de Produtos Levados ao Evento</h4>
+          <p class="muted" style="font-size:0.8rem; margin-bottom:0.5rem;">Transfere automaticamente da Produção para o estoque de Eventos.</p>
+          <div class="inline-form">
+            <select id="evt-prod-select"></select>
+            <input type="number" min="1" id="evt-prod-qty" placeholder="Qtd">
+            <button type="button" class="btn btn-outline btn-sm" onclick="app.addEventItem()">+ Levar</button>
+          </div>
+          <ul id="evt-items-list" class="recipe-list"></ul>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="app.closeModals()">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Criar Evento</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
