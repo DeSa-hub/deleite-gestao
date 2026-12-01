@@ -5,12 +5,13 @@
 // =========================================================================
 
 export const firebaseConfig = {
-  apiKey: "COLE_SUA_API_KEY_AQUI",
-  authDomain: "seu-projeto.firebaseapp.com",
-  projectId: "seu-projeto",
-  storageBucket: "seu-projeto.appspot.com",
-  messagingSenderId: "000000000000",
-  appId: "1:000000000000:web:000000000000"
+  apiKey: "AIzaSyDd7JuwnID3Nu9aL9FAKqDRiMgQ9uFEmdI",
+  authDomain: "deleite-doces.firebaseapp.com",
+  projectId: "deleite-doces",
+  storageBucket: "deleite-doces.firebasestorage.app",
+  messagingSenderId: "194758089963",
+  appId: "1:194758089963:web:27e7777597e0c3cc9932ae",
+  measurementId: "G-HZFH5NYNF0"
 };
 
 export const isFirebaseConfigured = () => {
