@@ -579,7 +579,7 @@ class DeLeiteApp {
     }
   }
 
-  // ==================== ESTOQUE ====================
+// ==================== ESTOQUE ====================
   renderStock() {
     document.getElementById('stock-matrix-tbody').innerHTML = this.state.products.map(p => {
       const stk = p.estoquePorPonto || { Producao: 0, Cantina: 0, Evento: 0 };
@@ -602,9 +602,18 @@ class DeLeiteApp {
         <td>${m.operacao.toUpperCase()}</td>
         <td>${m.ponto}</td>
         <td>${m.qtd}</td>
-        <td>${m.motivo}</td>
+        <td>
+          <button class="btn btn-outline btn-sm" onclick="app.deleteStockMovement('${m.id}')" title="Remover do histórico">🗑️</button>
+        </td>
       </tr>
-    `).join('');
+    `).join('') || '<tr><td colspan="6" class="muted">Nenhuma movimentação registrada.</td></tr>';
+  }
+
+  async deleteStockMovement(id) {
+    if (confirm('Deseja remover este registro do histórico de movimentações?')) {
+      await db.deleteItem('stock_movements', id);
+      await this.loadAllData();
+    }
   }
 
   openStockModal() {
@@ -641,7 +650,6 @@ class DeLeiteApp {
     const point = document.getElementById('stk-point').value;
     const destPoint = document.getElementById('stk-dest-point').value;
     const qtd = parseFloat(document.getElementById('stk-qty').value);
-    const motivo = document.getElementById('stk-reason').value.trim();
 
     if (type === 'produto') {
       const prod = this.state.products.find(p => p.id === id);
@@ -659,7 +667,6 @@ class DeLeiteApp {
         operacao: op,
         ponto: op === 'transferencia' ? `${point} → ${destPoint}` : point,
         qtd,
-        motivo,
         data: new Date().toISOString()
       });
     } else {
@@ -672,7 +679,6 @@ class DeLeiteApp {
         operacao: op,
         ponto: 'Insumos',
         qtd,
-        motivo,
         data: new Date().toISOString()
       });
     }
