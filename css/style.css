@@ -425,7 +425,8 @@ input:focus, select:focus { outline: 2px solid var(--sage-primary); border-color
 
 /* DESKTOP RESPONSIVO */
 @media (min-width: 768px) {
-  body { padding-bottom: 0; padding-left: 210px; }
+  body { padding-bottom: 0; }
+  .app-shell { padding-left: 210px; }
   .topbar { left: 210px; }
   .main-nav {
     top: 0;
