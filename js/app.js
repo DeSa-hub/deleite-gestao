@@ -20,19 +20,23 @@ class DeLeiteApp {
     this.init();
   }
 
-  init() {
+init() {
     const badge = document.getElementById('firebase-status-badge');
     badge.textContent = isFirebaseConfigured()
       ? '🔥 Firebase Conectado'
       : '⚡ Modo Demonstração Local (Sem servidor)';
 
-    // Datas padrão filtro (mês atual)
     const today = new Date();
     const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
     document.getElementById('filter-date-start').value = firstDay.toISOString().split('T')[0];
     document.getElementById('filter-date-end').value = today.toISOString().split('T')[0];
 
     this.bindEvents();
+
+    // Restaura sessão automaticamente ao recarregar a página
+    db.observeAuthState((user) => {
+      if (user) this.startSession(user);
+    });
   }
 
   bindEvents() {
@@ -73,20 +77,21 @@ class DeLeiteApp {
   }
 
   loginDemo(role) {
-    this.startSession({
+    const demoUser = {
       email: role === 'dono' ? 'dono@deleitedoces.com' : 'equipe@deleitedoces.com',
       role
-    });
+    };
+    localStorage.setItem('deleite_demo_session', JSON.stringify(demoUser));
+    this.startSession(demoUser);
   }
 
-  async startSession(user) {
+ async startSession(user) {
     this.user = user;
     document.getElementById('login-screen').classList.add('hidden');
     document.getElementById('app-shell').classList.remove('hidden');
     document.getElementById('user-role-badge').textContent =
       `Perfil: ${user.role === 'dono' ? 'Dono (Admin)' : 'Funcionário'}`;
 
-    // Restrição visual por perfil
     document.querySelectorAll('.owner-only').forEach(el => {
       el.style.display = user.role === 'dono' ? '' : 'none';
     });
@@ -95,6 +100,7 @@ class DeLeiteApp {
   }
 
   async logout() {
+    localStorage.removeItem('deleite_demo_session');
     await db.logout();
     location.reload();
   }

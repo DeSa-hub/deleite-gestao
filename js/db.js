@@ -1,7 +1,7 @@
 import { firebaseConfig, isFirebaseConfigured } from './firebase-config.js';
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
-  getAuth, signInWithEmailAndPassword, signOut
+  getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   getFirestore, collection, getDocs, doc, setDoc, deleteDoc, getDoc
@@ -155,6 +155,23 @@ class DataService {
 
   async logout() {
     if (this.useFirebase) await signOut(this.auth);
+  }
+
+  observeAuthState(callback) {
+    if (!this.useFirebase) {
+      const savedDemo = localStorage.getItem('deleite_demo_session');
+      callback(savedDemo ? JSON.parse(savedDemo) : null);
+      return;
+    }
+    onAuthStateChanged(this.auth, async (fbUser) => {
+      if (!fbUser) {
+        callback(null);
+        return;
+      }
+      const userDoc = await getDoc(doc(this.firestore, 'users', fbUser.uid));
+      const role = userDoc.exists() ? userDoc.data().role : 'dono';
+      callback({ uid: fbUser.uid, email: fbUser.email, role });
+    });
   }
 
   async getAll(collectionName) {
