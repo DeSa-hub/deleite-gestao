@@ -584,12 +584,21 @@ class DeLeiteApp {
     document.getElementById('stock-matrix-tbody').innerHTML = this.state.products.map(p => {
       const stk = p.estoquePorPonto || { Producao: 0, Cantina: 0, Evento: 0 };
       const total = (stk.Producao || 0) + (stk.Cantina || 0) + (stk.Evento || 0);
+
+      const renderPointCell = (pointKey) => `
+        <div style="display:inline-flex; align-items:center; gap:6px;">
+          <button type="button" class="btn btn-outline btn-sm" style="padding:2px 8px;" onclick="app.adjustProductStock('${p.id}', '${pointKey}', -1)" title="Remover 1 unidade">-</button>
+          <span style="min-width:34px; text-align:center;">${stk[pointKey] || 0} un</span>
+          <button type="button" class="btn btn-outline btn-sm" style="padding:2px 8px;" onclick="app.adjustProductStock('${p.id}', '${pointKey}', 1)" title="Adicionar 1 unidade">+</button>
+        </div>
+      `;
+
       return `
         <tr>
           <td><strong>${p.nome}</strong><br><small class="muted">${p.variacao || ''}</small></td>
-          <td>${stk.Producao || 0} un</td>
-          <td>${stk.Cantina || 0} un</td>
-          <td>${stk.Evento || 0} un</td>
+          <td>${renderPointCell('Producao')}</td>
+          <td>${renderPointCell('Cantina')}</td>
+          <td>${renderPointCell('Evento')}</td>
           <td><span class="badge ${total <= p.estoqueMinimo ? 'badge-warn' : 'badge-active'}">${total} un</span></td>
         </tr>
       `;
@@ -607,6 +616,28 @@ class DeLeiteApp {
         </td>
       </tr>
     `).join('') || '<tr><td colspan="6" class="muted">Nenhuma movimentação registrada.</td></tr>';
+  }
+
+  async adjustProductStock(productId, pointKey, delta) {
+    const prod = this.state.products.find(p => p.id === productId);
+    if (!prod) return;
+
+    prod.estoquePorPonto = prod.estoquePorPonto || { Producao: 0, Cantina: 0, Evento: 0 };
+    const current = prod.estoquePorPonto[pointKey] || 0;
+    if (delta < 0 && current <= 0) return;
+
+    prod.estoquePorPonto[pointKey] = Math.max(0, current + delta);
+    await db.saveItem('products', prod);
+
+    await db.saveItem('stock_movements', {
+      itemNome: prod.nome,
+      operacao: delta > 0 ? 'entrada' : 'saida',
+      ponto: pointKey,
+      qtd: Math.abs(delta),
+      data: new Date().toISOString()
+    });
+
+    await this.loadAllData();
   }
 
   async deleteStockMovement(id) {
