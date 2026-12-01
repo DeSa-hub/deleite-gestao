@@ -1,5 +1,5 @@
 :root {
-  /* Paleta Identidade Visual DeLeite Doces */
+  /* Paleta Identidade Visual DeLeite Dóces */
   --sage-primary: #748963;
   --sage-dark: #4A5D3B;
   --sage-light: #E8EFE2;
@@ -30,7 +30,7 @@ body {
   padding-bottom: 76px; /* Espaço para barra mobile */
 }
 
-h1, h2, h3, .emblem-top {
+h1, h2, h3 {
   font-family: 'Fraunces', serif;
   color: var(--choco-dark);
 }
@@ -61,29 +61,43 @@ h1, h2, h3, .emblem-top {
   box-shadow: 0 16px 40px rgba(0,0,0,0.2);
 }
 
+/* LOGO OFICIAL (LOGIN E TOPBAR) */
 .brand-emblem {
   display: flex;
   justify-content: center;
-  margin-bottom: 1rem;
+  margin-bottom: 1.1rem;
 }
 
-.emblem-ring {
-  width: 116px;
-  height: 116px;
+.logo-circle-frame {
+  width: 132px;
+  height: 132px;
   border-radius: 50%;
-  background: var(--sage-primary);
+  overflow: hidden;
+  background-color: #748862;
   border: 3px solid var(--choco-dark);
+  box-shadow: 0 8px 20px rgba(59, 30, 20, 0.18);
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  color: var(--choco-dark);
-  padding: 6px;
 }
 
-.emblem-top { font-size: 0.68rem; font-weight: 700; letter-spacing: 1px; }
-.emblem-icon { font-size: 2rem; margin: 2px 0; }
-.emblem-bottom { font-size: 0.55rem; font-weight: 700; letter-spacing: 0.8px; }
+.logo-circle-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.28);
+  image-rendering: -webkit-optimize-contrast;
+}
+
+.topbar-logo-img {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--cream-bg);
+  background-color: #748862;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+}
 
 .demo-access {
   margin-top: 1.5rem;
@@ -131,7 +145,6 @@ h1, h2, h3, .emblem-top {
 
 .topbar-brand strong { font-family: 'Fraunces', serif; font-size: 1.15rem; display: block; line-height: 1.1; }
 .topbar-brand small { font-size: 0.75rem; opacity: 0.9; }
-.logo-dot { font-size: 1.6rem; background: var(--cream-bg); border-radius: 50%; width: 38px; height: 38px; display: grid; place-items: center; }
 
 .topbar-actions { display: flex; align-items: center; gap: 0.6rem; }
 .cash-pill {
