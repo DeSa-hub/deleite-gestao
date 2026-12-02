@@ -1,9 +1,3 @@
-// =========================================================================
-// CONFIGURAÇÃO DO FIREBASE (CLOUD FIRESTORE + AUTHENTICATION)
-// Substitua os valores abaixo pelos dados do seu projeto no Firebase Console.
-// Enquanto mantiver "COLE_SUA_API_KEY_AQUI", o app rodará em Modo Local (Demo).
-// =========================================================================
-
 export const firebaseConfig = {
   apiKey: "AIzaSyDd7JuwnID3Nu9aL9FAKqDRiMgQ9uFEmdI",
   authDomain: "deleite-doces.firebaseapp.com",
