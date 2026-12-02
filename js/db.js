@@ -7,9 +7,8 @@ import {
   getFirestore, collection, getDocs, doc, setDoc, deleteDoc, getDoc
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-const STORAGE_KEY = 'deleite_doces_db_v1';
+const STORAGE_KEY = 'deleite_doces_db_v2';
 
-// Dados iniciais realistas baseados no cardápio da DeLeite Dóces
 const SEED_DATA = {
   categories: [
     { id: 'cat-1', nome: 'Brownies' },
@@ -18,10 +17,10 @@ const SEED_DATA = {
     { id: 'cat-4', nome: 'Kits & Sazonais' }
   ],
   ingredients: [
-    { id: 'ing-1', nome: 'Chocolate Nobre Meio Amargo', unidade: 'g', custoUnitario: 0.055, estoqueAtual: 4500, estoqueMinimo: 1000 },
-    { id: 'ing-2', nome: 'Leite Ninho / Recheio Cremoso', unidade: 'g', custoUnitario: 0.032, estoqueAtual: 3200, estoqueMinimo: 800 },
-    { id: 'ing-3', nome: 'Pote Copinho 200ml + Tampa', unidade: 'un', custoUnitario: 0.85, estoqueAtual: 45, estoqueMinimo: 50 },
-    { id: 'ing-4', nome: 'Saquinho Celofane + Adesivo DeLeite Dóces', unidade: 'un', custoUnitario: 0.45, estoqueAtual: 180, estoqueMinimo: 40 }
+    { id: 'ing-1', nome: 'Chocolate Nobre Meio Amargo', unidade: 'g', precoPacote: 55.00, tamanhoPacote: 1000, custoUnitario: 0.055, estoqueAtual: 4500, estoqueMinimo: 1000 },
+    { id: 'ing-2', nome: 'Leite Ninho / Recheio Cremoso', unidade: 'g', precoPacote: 32.00, tamanhoPacote: 1000, custoUnitario: 0.032, estoqueAtual: 3200, estoqueMinimo: 800 },
+    { id: 'ing-3', nome: 'Pote Copinho 200ml + Tampa', unidade: 'un', precoPacote: 42.50, tamanhoPacote: 50, custoUnitario: 0.85, estoqueAtual: 45, estoqueMinimo: 50 },
+    { id: 'ing-4', nome: 'Saquinho Celofane + Adesivo DeLeite Dóces', unidade: 'un', precoPacote: 45.00, tamanhoPacote: 100, custoUnitario: 0.45, estoqueAtual: 180, estoqueMinimo: 40 }
   ],
   products: [
     {
@@ -54,66 +53,20 @@ const SEED_DATA = {
       ],
       custoTotal: 6.71,
       estoquePorPonto: { Producao: 16, Cantina: 6, Evento: 12 }
-    },
-    {
-      id: 'prod-3',
-      nome: 'Cookie Gotas de Chocolate',
-      categoriaId: 'cat-3',
-      variacao: 'Tradicional - 90g',
-      precoVenda: 9.00,
-      ativo: true,
-      estoqueMinimo: 6,
-      fichaTecnica: [
-        { ingredientId: 'ing-1', qtd: 40 },
-        { ingredientId: 'ing-4', qtd: 1 }
-      ],
-      custoTotal: 2.65,
-      estoquePorPonto: { Producao: 12, Cantina: 4, Evento: 0 }
     }
   ],
-  stock_movements: [
-    { id: 'mov-1', itemNome: 'Brownie Tradicional', operacao: 'entrada', ponto: 'Producao', qtd: 40, motivo: 'Fornada inicial', data: new Date().toISOString() }
-  ],
-  events: [
-    {
-      id: 'evt-1',
-      nome: 'Feira da Lagoa Maior',
-      data: new Date().toISOString().split('T')[0],
-      local: 'Três Lagoas - MS',
-      status: 'Aberto',
-      custoEvento: 50.00,
-      itensLevados: [
-        { productId: 'prod-1', nome: 'Brownie Tradicional', qtd: 15, preco: 8.00, custo: 2.93 },
-        { productId: 'prod-2', nome: 'Copinho Brownie Recheado', qtd: 12, preco: 14.00, custo: 6.71 }
-      ],
-      vendasTotal: 84.00,
-      lucroFinal: 34.00
-    }
-  ],
+  stock_movements: [],
+  events: [],
   cash_sessions: [
-    { id: 'cx-1', status: 'aberto', valorInicial: 100.00, dataAbertura: new Date().toISOString(), operador: 'Dono' }
+    { id: 'cx-1', status: 'aberto', valorInicial: 0, dataAbertura: new Date().toISOString(), operador: 'Dono' }
   ],
-  transactions: [
-    {
-      id: 'tx-1',
-      tipo: 'suprimento',
-      pontoVenda: 'Caixa',
-      descricao: 'Abertura de caixa (Troco)',
-      valor: 100.00,
-      data: new Date().toISOString(),
-      itens: []
-    },
-    {
-      id: 'tx-2',
-      tipo: 'venda',
-      pontoVenda: 'Evento',
-      eventoId: 'evt-1',
-      descricao: 'Venda Feira da Lagoa (6x Copinho Brownie)',
-      valor: 84.00,
-      custoEstimado: 40.26,
-      data: new Date().toISOString(),
-      itens: [{ productId: 'prod-2', nome: 'Copinho Brownie Recheado', qtd: 6, preco: 14.00 }]
-    }
+  transactions: [],
+  goals: [
+    { id: 'monthly-goal', target: 3000 }
+  ],
+  fixed_costs: [
+    { id: 'fc-1', nome: 'Gás de Cozinha', valor: 120.00, diaVencimento: 10, pagoMes: '' },
+    { id: 'fc-2', nome: 'MEI / Imposto Mensal', valor: 75.90, diaVencimento: 20, pagoMes: '' }
   ]
 };
 
@@ -153,10 +106,6 @@ class DataService {
     return { uid: cred.user.uid, email: cred.user.email, role };
   }
 
-  async logout() {
-    if (this.useFirebase) await signOut(this.auth);
-  }
-
   observeAuthState(callback) {
     if (!this.useFirebase) {
       const savedDemo = localStorage.getItem('deleite_demo_session');
@@ -172,6 +121,10 @@ class DataService {
       const role = userDoc.exists() ? userDoc.data().role : 'dono';
       callback({ uid: fbUser.uid, email: fbUser.email, role });
     });
+  }
+
+  async logout() {
+    if (this.useFirebase) await signOut(this.auth);
   }
 
   async getAll(collectionName) {

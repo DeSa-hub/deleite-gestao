@@ -11,7 +11,9 @@ class DeLeiteApp {
       stock_movements: [],
       events: [],
       cash_sessions: [],
-      transactions: []
+      transactions: [],
+      goals: [],
+      fixed_costs: []
     };
     this.cart = [];
     this.tempRecipe = [];
@@ -20,7 +22,7 @@ class DeLeiteApp {
     this.init();
   }
 
-init() {
+  init() {
     const badge = document.getElementById('firebase-status-badge');
     badge.textContent = isFirebaseConfigured()
       ? '🔥 Firebase Conectado'
@@ -33,7 +35,6 @@ init() {
 
     this.bindEvents();
 
-    // Restaura sessão automaticamente ao recarregar a página
     db.observeAuthState((user) => {
       if (user) this.startSession(user);
     });
@@ -74,6 +75,8 @@ init() {
     document.getElementById('stock-form').addEventListener('submit', (e) => this.saveStockMovement(e));
     document.getElementById('event-form').addEventListener('submit', (e) => this.saveEvent(e));
     document.getElementById('transaction-form').addEventListener('submit', (e) => this.saveManualTransaction(e));
+    document.getElementById('goal-form').addEventListener('submit', (e) => this.saveMonthlyGoal(e));
+    document.getElementById('fixed-cost-form').addEventListener('submit', (e) => this.saveFixedCost(e));
   }
 
   loginDemo(role) {
@@ -85,7 +88,7 @@ init() {
     this.startSession(demoUser);
   }
 
- async startSession(user) {
+  async startSession(user) {
     this.user = user;
     document.getElementById('login-screen').classList.add('hidden');
     document.getElementById('app-shell').classList.remove('hidden');
@@ -106,7 +109,7 @@ init() {
   }
 
   async loadAllData() {
-    const collections = ['categories', 'ingredients', 'products', 'stock_movements', 'events', 'cash_sessions', 'transactions'];
+    const collections = ['categories', 'ingredients', 'products', 'stock_movements', 'events', 'cash_sessions', 'transactions', 'goals', 'fixed_costs'];
     for (const col of collections) {
       this.state[col] = await db.getAll(col);
     }
@@ -121,6 +124,7 @@ init() {
     this.renderStock();
     this.renderEvents();
     this.renderFinanceiro();
+    this.renderGoalsAndFixed();
   }
 
   navigate(viewId) {
@@ -172,7 +176,6 @@ init() {
     const estCost = sales.reduce((acc, s) => acc + Number(s.custoEstimado || 0), 0);
     const cashBalance = this.calculateCashBalance();
 
-    // Alertas de estoque baixo
     const lowProds = this.state.products.filter(p => {
       if (!p.ativo) return false;
       const total = Object.values(p.estoquePorPonto || {}).reduce((a, b) => a + b, 0);
@@ -198,7 +201,6 @@ init() {
       banner.classList.add('hidden');
     }
 
-    // Tabela de vendas
     const tbody = document.getElementById('dashboard-sales-tbody');
     tbody.innerHTML = sales.map(s => `
       <tr>
@@ -368,7 +370,6 @@ init() {
           operacao: 'saida',
           ponto: stkKey,
           qtd: item.qtd,
-          motivo: `Venda (${point})`,
           data: new Date().toISOString()
         });
       }
@@ -402,7 +403,7 @@ init() {
     alert('Venda registrada com sucesso e estoque atualizado!');
   }
 
-  // ==================== CATÁLOGO, INSUMOS & CATEGORIAS ====================
+  // ==================== CATÁLOGO, INSUMOS & FICHA TÉCNICA POR GRAMA ====================
   switchCatalogTab(tabName, btn) {
     document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
     document.querySelectorAll('.catalog-tab').forEach(t => t.classList.remove('active'));
@@ -432,9 +433,10 @@ init() {
             <div>Estoque Total: <strong>${totalStk} un</strong></div>
             <div class="owner-only">Custo: <strong>${this.formatMoney(p.custoTotal)}</strong> | Margem: <strong class="text-green">${margin}%</strong></div>
           </div>
-          <div style="margin-top:0.8rem; display:flex; gap:0.5rem;">
-            <button class="btn btn-outline btn-sm" onclick="app.openProductModal('${p.id}')">✏️ Editar</button>
+          <div style="margin-top:0.8rem; display:flex; gap:0.5rem; flex-wrap:wrap;">
+            <button class="btn btn-outline btn-sm" onclick="app.openProductModal('${p.id}')">✏️ Editar / Custo</button>
             <button class="btn btn-outline btn-sm" onclick="app.toggleProductActive('${p.id}')">${p.ativo ? 'Pausar' : 'Ativar'}</button>
+            <button class="btn btn-outline btn-sm" onclick="app.deleteProduct('${p.id}')" title="Excluir produto">🗑️</button>
           </div>
         </div>
       `;
@@ -442,9 +444,9 @@ init() {
 
     document.getElementById('ingredients-tbody').innerHTML = this.state.ingredients.map(i => `
       <tr>
-        <td><strong>${i.nome}</strong></td>
+        <td><strong>${i.nome}</strong>${i.precoPacote ? `<br><small class="muted">Pacote: ${this.formatMoney(i.precoPacote)} / ${i.tamanhoPacote}${i.unidade}</small>` : ''}</td>
         <td>${i.unidade}</td>
-        <td class="owner-only">${this.formatMoney(i.custoUnitario)}</td>
+        <td class="owner-only"><strong>R$ ${Number(i.custoUnitario).toFixed(4)} / ${i.unidade}</strong></td>
         <td><span class="badge ${i.estoqueAtual <= i.estoqueMinimo ? 'badge-warn' : 'badge-active'}">${i.estoqueAtual} ${i.unidade}</span></td>
         <td>${i.estoqueMinimo} ${i.unidade}</td>
         <td><button class="btn btn-outline btn-sm" onclick="app.deleteIngredient('${i.id}')">🗑️</button></td>
@@ -461,8 +463,9 @@ init() {
     document.getElementById('product-form').reset();
     document.getElementById('prod-id').value = '';
 
-    document.getElementById('recipe-ingredient-select').innerHTML = this.state.ingredients
-      .map(i => `<option value="${i.id}">${i.nome} (${i.unidade})</option>`).join('');
+    const select = document.getElementById('recipe-ingredient-select');
+    select.innerHTML = this.state.ingredients
+      .map(i => `<option value="${i.id}">${i.nome} (R$ ${Number(i.custoUnitario).toFixed(4)}/${i.unidade})</option>`).join('');
 
     if (productId) {
       const p = this.state.products.find(x => x.id === productId);
@@ -477,15 +480,31 @@ init() {
         this.tempRecipe = [...(p.fichaTecnica || [])];
       }
     }
+    this.onRecipeIngredientChange();
     this.renderRecipeList();
     document.getElementById('modal-product').classList.remove('hidden');
   }
 
-  addRecipeItem() {
+  onRecipeIngredientChange() {
     const ingredientId = document.getElementById('recipe-ingredient-select').value;
+    const ing = this.state.ingredients.find(i => i.id === ingredientId);
+    document.getElementById('recipe-unit-cost').value = ing ? Number(ing.custoUnitario).toFixed(4) : '';
+  }
+
+  async addRecipeItem() {
+    const ingredientId = document.getElementById('recipe-ingredient-select').value;
+    const unitCost = parseFloat(document.getElementById('recipe-unit-cost').value);
     const qtd = parseFloat(document.getElementById('recipe-qty').value);
     if (!ingredientId || !qtd || qtd <= 0) return;
-    this.tempRecipe.push({ ingredientId, qtd });
+
+    // Se o usuário ajustou o custo por grama na hora, atualiza no cadastro do insumo também
+    const ing = this.state.ingredients.find(i => i.id === ingredientId);
+    if (ing && !isNaN(unitCost) && unitCost >= 0 && unitCost !== ing.custoUnitario) {
+      ing.custoUnitario = unitCost;
+      await db.saveItem('ingredients', ing);
+    }
+
+    this.tempRecipe.push({ ingredientId, qtd, custoUnitarioSnapshot: unitCost });
     document.getElementById('recipe-qty').value = '';
     this.renderRecipeList();
   }
@@ -495,12 +514,13 @@ init() {
     const ul = document.getElementById('recipe-items-list');
     ul.innerHTML = this.tempRecipe.map((item, idx) => {
       const ing = this.state.ingredients.find(i => i.id === item.ingredientId);
-      const itemCost = ing ? ing.custoUnitario * item.qtd : 0;
+      const unitC = item.custoUnitarioSnapshot !== undefined ? item.custoUnitarioSnapshot : (ing ? ing.custoUnitario : 0);
+      const itemCost = unitC * item.qtd;
       cost += itemCost;
       return `
         <li>
-          <span>${ing ? ing.nome : 'Insumo'} (${item.qtd}${ing ? ing.unidade : ''})</span>
-          <span>${this.formatMoney(itemCost)} <button type="button" style="border:none;background:none;color:red;cursor:pointer;" onclick="app.removeRecipeItem(${idx})">✖</button></span>
+          <span>${ing ? ing.nome : 'Insumo'} — <strong>${item.qtd}${ing ? ing.unidade : ''}</strong> x R$ ${Number(unitC).toFixed(4)}</span>
+          <span><strong>${this.formatMoney(itemCost)}</strong> <button type="button" style="border:none;background:none;color:red;cursor:pointer;" onclick="app.removeRecipeItem(${idx})">✖</button></span>
         </li>
       `;
     }).join('');
@@ -553,17 +573,40 @@ init() {
     await this.loadAllData();
   }
 
+  async deleteProduct(id) {
+    if (confirm('Excluir este produto do catálogo?')) {
+      await db.deleteItem('products', id);
+      await this.loadAllData();
+    }
+  }
+
   openIngredientModal() {
     document.getElementById('ingredient-form').reset();
+    document.getElementById('ing-calculated-unit-cost').textContent = 'R$ 0,0000 / g';
     document.getElementById('modal-ingredient').classList.remove('hidden');
+  }
+
+  calcIngredientUnitCost() {
+    const price = parseFloat(document.getElementById('ing-pack-price').value) || 0;
+    const size = parseFloat(document.getElementById('ing-pack-size').value) || 0;
+    const unit = document.getElementById('ing-unit').value;
+    const unitCost = size > 0 ? price / size : 0;
+    document.getElementById('ing-calculated-unit-cost').textContent = `R$ ${unitCost.toFixed(4)} / ${unit}`;
+    return unitCost;
   }
 
   async saveIngredient(e) {
     e.preventDefault();
+    const precoPacote = parseFloat(document.getElementById('ing-pack-price').value) || 0;
+    const tamanhoPacote = parseFloat(document.getElementById('ing-pack-size').value) || 1;
+    const custoUnitario = tamanhoPacote > 0 ? precoPacote / tamanhoPacote : 0;
+
     await db.saveItem('ingredients', {
       nome: document.getElementById('ing-name').value.trim(),
       unidade: document.getElementById('ing-unit').value,
-      custoUnitario: parseFloat(document.getElementById('ing-cost').value),
+      precoPacote,
+      tamanhoPacote,
+      custoUnitario,
       estoqueAtual: parseFloat(document.getElementById('ing-stock').value),
       estoqueMinimo: parseFloat(document.getElementById('ing-min').value)
     });
@@ -585,8 +628,9 @@ init() {
     }
   }
 
-// ==================== ESTOQUE ====================
+  // ==================== ESTOQUE (PRODUTOS + INGREDIENTES) ====================
   renderStock() {
+    // Tabela de Produtos
     document.getElementById('stock-matrix-tbody').innerHTML = this.state.products.map(p => {
       const stk = p.estoquePorPonto || { Producao: 0, Cantina: 0, Evento: 0 };
       const total = (stk.Producao || 0) + (stk.Cantina || 0) + (stk.Evento || 0);
@@ -608,8 +652,24 @@ init() {
           <td><span class="badge ${total <= p.estoqueMinimo ? 'badge-warn' : 'badge-active'}">${total} un</span></td>
         </tr>
       `;
-    }).join('');
+    }).join('') || '<tr><td colspan="5" class="muted">Nenhum produto cadastrado.</td></tr>';
 
+    // Tabela de Ingredientes no Estoque
+    document.getElementById('stock-ingredients-tbody').innerHTML = this.state.ingredients.map(i => `
+      <tr>
+        <td><strong>${i.nome}</strong></td>
+        <td><span class="badge ${i.estoqueAtual <= i.estoqueMinimo ? 'badge-warn' : 'badge-active'}">${i.estoqueAtual} ${i.unidade}</span></td>
+        <td>${i.estoqueMinimo} ${i.unidade}</td>
+        <td>
+          <div style="display:inline-flex; align-items:center; gap:6px;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="app.promptAdjustIngredient('${i.id}', 'saida')">- Remover</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="app.promptAdjustIngredient('${i.id}', 'entrada')">+ Adicionar</button>
+          </div>
+        </td>
+      </tr>
+    `).join('') || '<tr><td colspan="4" class="muted">Nenhum ingrediente cadastrado.</td></tr>';
+
+    // Histórico de Movimentações
     document.getElementById('stock-history-tbody').innerHTML = this.state.stock_movements.slice(0, 30).map(m => `
       <tr>
         <td>${new Date(m.data).toLocaleDateString('pt-BR')}</td>
@@ -622,6 +682,33 @@ init() {
         </td>
       </tr>
     `).join('') || '<tr><td colspan="6" class="muted">Nenhuma movimentação registrada.</td></tr>';
+  }
+
+  async promptAdjustIngredient(ingredientId, operacao) {
+    const ing = this.state.ingredients.find(i => i.id === ingredientId);
+    if (!ing) return;
+
+    const acaoTexto = operacao === 'entrada' ? 'ADICIONAR ao' : 'REMOVER do';
+    const input = prompt(`Quantos (${ing.unidade}) deseja ${acaoTexto} estoque de "${ing.nome}"?`);
+    const qtd = parseFloat(input);
+    if (!qtd || qtd <= 0) return;
+
+    if (operacao === 'entrada') {
+      ing.estoqueAtual = Number(ing.estoqueAtual || 0) + qtd;
+    } else {
+      ing.estoqueAtual = Math.max(0, Number(ing.estoqueAtual || 0) - qtd);
+    }
+
+    await db.saveItem('ingredients', ing);
+    await db.saveItem('stock_movements', {
+      itemNome: `${ing.nome} (${ing.unidade})`,
+      operacao,
+      ponto: 'Ingredientes',
+      qtd,
+      data: new Date().toISOString()
+    });
+
+    await this.loadAllData();
   }
 
   async adjustProductStock(productId, pointKey, delta) {
@@ -712,9 +799,9 @@ init() {
       else ing.estoqueAtual = Math.max(0, ing.estoqueAtual - qtd);
       await db.saveItem('ingredients', ing);
       await db.saveItem('stock_movements', {
-        itemNome: ing.nome,
+        itemNome: `${ing.nome} (${ing.unidade})`,
         operacao: op,
-        ponto: 'Insumos',
+        ponto: 'Ingredientes',
         qtd,
         data: new Date().toISOString()
       });
@@ -906,6 +993,95 @@ init() {
     });
     document.getElementById('transaction-form').reset();
     await this.loadAllData();
+  }
+
+  // ==================== METAS & CONTAS FIXAS ====================
+  async saveMonthlyGoal(e) {
+    e.preventDefault();
+    const target = parseFloat(document.getElementById('goal-target-input').value);
+    if (!target || target <= 0) return;
+    await db.saveItem('goals', { id: 'monthly-goal', target });
+    document.getElementById('goal-target-input').value = '';
+    await this.loadAllData();
+  }
+
+  async saveFixedCost(e) {
+    e.preventDefault();
+    await db.saveItem('fixed_costs', {
+      nome: document.getElementById('fc-name').value.trim(),
+      valor: parseFloat(document.getElementById('fc-amount').value),
+      diaVencimento: parseInt(document.getElementById('fc-due-day').value, 10),
+      pagoMes: ''
+    });
+    document.getElementById('fixed-cost-form').reset();
+    await this.loadAllData();
+  }
+
+  async payFixedCost(id) {
+    const fc = this.state.fixed_costs.find(x => x.id === id);
+    if (!fc) return;
+    const currentMonthKey = new Date().toISOString().slice(0, 7); // Ex: "2026-12"
+    if (!confirm(`Confirmar pagamento de "${fc.nome}" (${this.formatMoney(fc.valor)}) e descontar do caixa?`)) return;
+
+    fc.pagoMes = currentMonthKey;
+    await db.saveItem('fixed_costs', fc);
+    await db.saveItem('transactions', {
+      tipo: 'despesa',
+      pontoVenda: 'Conta Fixa',
+      descricao: `Conta Fixa: ${fc.nome}`,
+      valor: fc.valor,
+      data: new Date().toISOString()
+    });
+
+    await this.loadAllData();
+  }
+
+  async deleteFixedCost(id) {
+    if (confirm('Excluir esta conta fixa?')) {
+      await db.deleteItem('fixed_costs', id);
+      await this.loadAllData();
+    }
+  }
+
+  renderGoalsAndFixed() {
+    const currentMonthKey = new Date().toISOString().slice(0, 7);
+    const goalObj = this.state.goals.find(g => g.id === 'monthly-goal');
+    const target = goalObj ? Number(goalObj.target) : 0;
+
+    const monthRevenue = this.state.transactions
+      .filter(t => t.tipo === 'venda' && t.data.startsWith(currentMonthKey))
+      .reduce((acc, t) => acc + Number(t.valor), 0);
+
+    const pct = target > 0 ? Math.min(100, (monthRevenue / target) * 100) : 0;
+    const remaining = Math.max(0, target - monthRevenue);
+
+    document.getElementById('goal-current-val').textContent = this.formatMoney(monthRevenue);
+    document.getElementById('goal-target-val').textContent = this.formatMoney(target);
+    document.getElementById('goal-progress-bar').style.width = `${pct.toFixed(1)}%`;
+    document.getElementById('goal-percent-label').textContent = `${pct.toFixed(1)}% concluído`;
+    document.getElementById('goal-remaining-label').textContent =
+      remaining > 0 ? `Faltam ${this.formatMoney(remaining)}` : '🎉 Meta batida!';
+
+    const totalFixed = this.state.fixed_costs.reduce((acc, c) => acc + Number(c.valor), 0);
+    document.getElementById('fc-total-monthly').textContent = this.formatMoney(totalFixed);
+
+    document.getElementById('fixed-costs-tbody').innerHTML = this.state.fixed_costs.map(fc => {
+      const isPaidThisMonth = fc.pagoMes === currentMonthKey;
+      return `
+        <tr>
+          <td><strong>${fc.nome}</strong></td>
+          <td>Dia ${fc.diaVencimento}</td>
+          <td><strong>${this.formatMoney(fc.valor)}</strong></td>
+          <td><span class="badge ${isPaidThisMonth ? 'badge-active' : 'badge-warn'}">${isPaidThisMonth ? 'Pago no mês' : 'Pendente'}</span></td>
+          <td>
+            <div style="display:inline-flex; gap:6px;">
+              ${!isPaidThisMonth ? `<button class="btn btn-primary btn-sm" onclick="app.payFixedCost('${fc.id}')">💸 Pagar</button>` : ''}
+              <button class="btn btn-outline btn-sm" onclick="app.deleteFixedCost('${fc.id}')">🗑️</button>
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join('') || '<tr><td colspan="5" class="muted">Nenhuma conta fixa cadastrada.</td></tr>';
   }
 
   closeModals() {

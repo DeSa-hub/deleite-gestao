@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>DeLeite Dóces — Gestão & Vendas</title>
+  <title>DeLeite Dóces — Gestão & PDV</title>
   <link rel="icon" type="image/png" href="img/logo.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -62,7 +62,7 @@
         <div class="cash-pill" id="topbar-cash-status" onclick="app.navigate('financeiro')">
           Caixa: <strong id="topbar-cash-value">R$ 0,00</strong>
         </div>
-        <button class="btn-icon" onclick="app.logout()" title="Sair">→</button>
+        <button class="btn-icon" onclick="app.logout()" title="Sair">🚪</button>
       </div>
     </header>
 
@@ -85,6 +85,9 @@
       </button>
       <button class="nav-item" data-view="financeiro">
         <span>💰</span><small>Caixa</small>
+      </button>
+      <button class="nav-item owner-only" data-view="metas">
+        <span>🎯</span><small>Metas & Fixas</small>
       </button>
     </nav>
 
@@ -250,7 +253,7 @@
         <div class="view-header">
           <div>
             <h2>Catálogo & Insumos</h2>
-            <p class="muted">Produtos sazonais, variações, fichas de custo e matérias-primas</p>
+            <p class="muted">Produtos sazonais, variações, fichas de custo por grama e matérias-primas</p>
           </div>
         </div>
 
@@ -279,7 +282,7 @@
                 <tr>
                   <th>Insumo</th>
                   <th>Unidade</th>
-                  <th class="owner-only">Custo Un.</th>
+                  <th class="owner-only">Custo por g/ml/un</th>
                   <th>Estoque</th>
                   <th>Mínimo</th>
                   <th>Ações</th>
@@ -302,18 +305,18 @@
         </div>
       </section>
 
-      <!-- 4. ESTOQUE MULTI-PONTO -->
+      <!-- 4. ESTOQUE MULTI-PONTO (PRODUTOS + INGREDIENTES) -->
       <section id="view-estoque" class="view">
         <div class="view-header">
           <div>
             <h2>Controle de Estoque</h2>
-            <p class="muted">Separação por ponto de venda e histórico de entradas/saídas</p>
+            <p class="muted">Produtos por ponto de venda, controle de ingredientes e histórico</p>
           </div>
-          <button class="btn btn-primary" onclick="app.openStockModal()">± Movimentar Estoque</button>
+          <button class="btn btn-primary" onclick="app.openStockModal()">± Movimentar em Lote</button>
         </div>
 
         <div class="card">
-          <h3>Posição de Estoque por Ponto de Venda</h3>
+          <h3>Posição de Produtos por Ponto de Venda</h3>
           <div class="table-responsive">
             <table class="data-table">
               <thead>
@@ -330,24 +333,41 @@
           </div>
         </div>
 
-       <div class="card">
-       <h3>Histórico de Movimentações</h3>
-       <div class="table-responsive">
-         <table class="data-table">
-           <thead>
-             <tr>
-               <th>Data</th>
-               <th>Item</th>
-               <th>Operação</th>
-               <th>Ponto</th>
-               <th>Qtd</th>
-               <th>Ações</th>
-             </tr>
-           </thead>
-           <tbody id="stock-history-tbody"></tbody>
-         </table>
-       </div>
-     </div>
+        <div class="card">
+          <h3>Estoque de Ingredientes & Embalagens</h3>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Ingrediente / Insumo</th>
+                  <th>Estoque Atual</th>
+                  <th>Mínimo</th>
+                  <th>Adicionar / Remover</th>
+                </tr>
+              </thead>
+              <tbody id="stock-ingredients-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Histórico de Movimentações</h3>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Data</th>
+                  <th>Item</th>
+                  <th>Operação</th>
+                  <th>Ponto</th>
+                  <th>Qtd</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="stock-history-tbody"></tbody>
+            </table>
+          </div>
+        </div>
       </section>
 
       <!-- 5. EVENTOS -->
@@ -436,10 +456,91 @@
         </div>
       </section>
 
+      <!-- 7. METAS & CONTAS FIXAS -->
+      <section id="view-metas" class="view owner-only">
+        <div class="view-header">
+          <div>
+            <h2>Metas & Contas Fixas</h2>
+            <p class="muted">Acompanhamento de meta mensal e despesas recorrentes da doceria</p>
+          </div>
+        </div>
+
+        <!-- Card de Meta Mensal -->
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.8rem; margin-bottom:1rem;">
+            <div>
+              <h3>🎯 Meta de Faturamento do Mês</h3>
+              <p class="muted" id="goal-subtitle">Acompanhe o progresso das suas vendas neste mês</p>
+            </div>
+            <form id="goal-form" class="inline-form">
+              <input type="number" step="0.01" min="1" id="goal-target-input" placeholder="Meta R$ (ex: 3000)" required style="max-width:170px;">
+              <button type="submit" class="btn btn-primary btn-sm">Definir Meta</button>
+            </form>
+          </div>
+
+          <div style="background:var(--cream-bg); padding:1rem; border-radius:12px;">
+            <div style="display:flex; justify-content:space-between; font-size:0.95rem; margin-bottom:0.5rem;">
+              <span>Realizado no mês: <strong id="goal-current-val" class="text-green">R$ 0,00</strong></span>
+              <span>Objetivo: <strong id="goal-target-val">R$ 0,00</strong></span>
+            </div>
+            <div style="width:100%; height:18px; background:#E2DDD3; border-radius:20px; overflow:hidden;">
+              <div id="goal-progress-bar" style="width:0%; height:100%; background:var(--sage-primary); transition:width 0.4s;"></div>
+            </div>
+            <div style="display:flex; justify-content:space-between; font-size:0.82rem; margin-top:0.5rem;" class="muted">
+              <span id="goal-percent-label">0% concluído</span>
+              <span id="goal-remaining-label">Faltam R$ 0,00</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card de Contas Fixas -->
+        <div class="card">
+          <h3>📅 Contas Fixas Mensais</h3>
+          <p class="muted" style="margin-bottom:1rem;">Cadastre despesas fixas (energia, gás, MEI, internet, aluguel) e lance no caixa ao pagar.</p>
+
+          <form id="fixed-cost-form" class="form-row" style="margin-bottom:1.2rem;">
+            <div class="form-group">
+              <label>Descrição da Conta *</label>
+              <input type="text" id="fc-name" placeholder="Ex: Energia Cozinha / MEI / Gás" required>
+            </div>
+            <div class="form-group">
+              <label>Valor Mensal (R$) *</label>
+              <input type="number" step="0.01" min="0.01" id="fc-amount" placeholder="150.00" required>
+            </div>
+            <div class="form-group">
+              <label>Dia do Vencimento</label>
+              <input type="number" min="1" max="31" id="fc-due-day" placeholder="Ex: 10" required>
+            </div>
+            <div class="form-group" style="display:flex; align-items:flex-end;">
+              <button type="submit" class="btn btn-primary btn-block">+ Adicionar Conta</button>
+            </div>
+          </form>
+
+          <div style="margin-bottom:0.8rem; font-size:0.95rem;">
+            Total Comprometido em Contas Fixas: <strong id="fc-total-monthly" class="text-danger">R$ 0,00</strong>
+          </div>
+
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Conta</th>
+                  <th>Vencimento</th>
+                  <th>Valor</th>
+                  <th>Status (Mês)</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="fixed-costs-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
     </main>
   </div>
 
-  <!-- MODAL: PRODUTO + FICHA TÉCNICA -->
+  <!-- MODAL: PRODUTO + FICHA TÉCNICA COM CUSTO POR GRAMA -->
   <div id="modal-product" class="modal hidden">
     <div class="modal-content">
       <div class="modal-header">
@@ -451,7 +552,7 @@
         <div class="form-row">
           <div class="form-group">
             <label>Nome do Produto *</label>
-            <input type="text" id="prod-name" placeholder="Ex: Potinho Brownie" required>
+            <input type="text" id="prod-name" placeholder="Ex: Copinho Brownie" required>
           </div>
           <div class="form-group">
             <label>Categoria *</label>
@@ -484,12 +585,14 @@
           </div>
         </div>
 
-        <!-- Ficha Técnica -->
+        <!-- Ficha Técnica com Custo por Grama -->
         <div class="recipe-box owner-only">
-          <h4>📋 Ficha de Custo (Insumos utilizados por unidade)</h4>
-          <div class="inline-form">
-            <select id="recipe-ingredient-select"></select>
-            <input type="number" step="0.01" id="recipe-qty" placeholder="Qtd (ex: 50)">
+          <h4>📋 Ficha de Custo por Grama / Unidade</h4>
+          <p class="muted" style="font-size:0.78rem; margin-bottom:0.5rem;">Selecione o ingrediente (já mostra o custo por g/ml/un) e informe quanto vai na receita.</p>
+          <div class="inline-form" style="flex-wrap:wrap;">
+            <select id="recipe-ingredient-select" onchange="app.onRecipeIngredientChange()" style="flex:2; min-width:160px;"></select>
+            <input type="number" step="0.0001" id="recipe-unit-cost" placeholder="R$/g" title="Custo por grama/unidade" style="flex:1; min-width:85px;">
+            <input type="number" step="0.01" id="recipe-qty" placeholder="Qtd (g/un)" style="flex:1; min-width:85px;">
             <button type="button" class="btn btn-outline btn-sm" onclick="app.addRecipeItem()">+ Add</button>
           </div>
           <ul id="recipe-items-list" class="recipe-list"></ul>
@@ -507,7 +610,7 @@
     </div>
   </div>
 
-  <!-- MODAL: INSUMO -->
+  <!-- MODAL: INSUMO COM DIVISÃO AUTOMÁTICA DE PREÇO POR GRAMA -->
   <div id="modal-ingredient" class="modal hidden">
     <div class="modal-content">
       <div class="modal-header">
@@ -515,32 +618,47 @@
         <button class="btn-icon" onclick="app.closeModals()">✖</button>
       </div>
       <form id="ingredient-form">
-        <div class="form-group">
-          <label>Nome do Insumo *</label>
-          <input type="text" id="ing-name" placeholder="Ex: Chocolate Meio Amargo (g) ou Copo 200ml (un)" required>
-        </div>
         <div class="form-row">
           <div class="form-group">
+            <label>Nome do Insumo *</label>
+            <input type="text" id="ing-name" placeholder="Ex: Chocolate Meio Amargo" required>
+          </div>
+          <div class="form-group">
             <label>Unidade de Medida *</label>
-            <select id="ing-unit">
+            <select id="ing-unit" onchange="app.calcIngredientUnitCost()">
               <option value="g">Gramas (g)</option>
               <option value="ml">Mililitros (ml)</option>
               <option value="un">Unidade (un)</option>
             </select>
           </div>
-          <div class="form-group">
-            <label>Custo por Unidade/Grama (R$) *</label>
-            <input type="number" step="0.0001" id="ing-cost" placeholder="0.045" required>
+        </div>
+
+        <!-- Calculadora de Divisão Preço ÷ Peso/Qtd da Embalagem -->
+        <div class="recipe-box" style="margin-top:0; margin-bottom:0.9rem;">
+          <h4>🧮 Calculadora de Custo por Grama / Unidade</h4>
+          <div class="form-row" style="margin-top:0.5rem;">
+            <div class="form-group" style="margin-bottom:0;">
+              <label>Preço Pago no Pacote (R$) *</label>
+              <input type="number" step="0.01" min="0.01" id="ing-pack-price" placeholder="Ex: 45.00" oninput="app.calcIngredientUnitCost()" required>
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label>Peso/Qtd do Pacote (g, ml ou un) *</label>
+              <input type="number" step="0.01" min="0.01" id="ing-pack-size" placeholder="Ex: 1000" oninput="app.calcIngredientUnitCost()" required>
+            </div>
+          </div>
+          <div style="margin-top:0.6rem; font-size:0.88rem; color:var(--choco-dark);">
+            Custo Calculado: <strong id="ing-calculated-unit-cost" class="text-green">R$ 0,0000 / g</strong>
           </div>
         </div>
+
         <div class="form-row">
           <div class="form-group">
-            <label>Estoque Atual *</label>
-            <input type="number" step="0.01" id="ing-stock" required>
+            <label>Estoque Inicial (na unidade acima) *</label>
+            <input type="number" step="0.01" id="ing-stock" placeholder="Ex: 1000" required>
           </div>
           <div class="form-group">
-            <label>Estoque Mínimo *</label>
-            <input type="number" step="0.01" id="ing-min" required>
+            <label>Estoque Mínimo (Alerta) *</label>
+            <input type="number" step="0.01" id="ing-min" placeholder="Ex: 300" required>
           </div>
         </div>
         <div class="modal-footer">
@@ -551,7 +669,7 @@
     </div>
   </div>
 
-  <!-- MODAL: MOVIMENTAR ESTOQUE -->
+  <!-- MODAL: MOVIMENTAR ESTOQUE EM LOTE -->
   <div id="modal-stock" class="modal hidden">
     <div class="modal-content">
       <div class="modal-header">
@@ -596,11 +714,9 @@
             <option value="Producao">Produção (Matriz)</option>
           </select>
         </div>
-        <div class="form-row">
-          <div class="form-group">
-            <label>Quantidade *</label>
-            <input type="number" step="0.01" min="0.01" id="stk-qty" required>
-          </div>
+        <div class="form-group">
+          <label>Quantidade *</label>
+          <input type="number" step="0.01" min="0.01" id="stk-qty" required>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline" onclick="app.closeModals()">Cancelar</button>
